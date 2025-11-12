@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Live Viewer</title>
+  <style>
+    canvas { border:1px solid #333; }
+    #status { font-family: monospace; }
+  </style>
+</head>
+<body>
+  <h3>Live Viewer</h3>
+  <div id="status">Connecting…</div>
+  <canvas id="canvas" width="640" height="480"></canvas>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    // Replace with your Render URL after deployment
+    const SERVER = window.location.origin; // if served from same domain as backend /viewer
+    const socket = io(SERVER, { transports: ['websocket'], secure: true });
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const status = document.getElementById('status');
+
+    socket.on('connect', () => status.textContent = 'Connected to server');
+    socket.on('disconnect', () => status.textContent = 'Disconnected');
+
+    socket.on('frame', (data) => {
+      const b64 = data.image;
+      const img = new Image();
+      img.onload = () => {
+        // resize canvas to image size if needed
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = b64; // data:image/jpeg;base64,...
+    });
+
+    socket.on('detections', (payload) => {
+      // overlay boxes
+      const dets = payload.detections || [];
+      // draw boxes semi-transparently on top
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'red';
+      ctx.font = '18px Arial';
+      ctx.fillStyle = 'red';
+
+      dets.forEach(d => {
+        // assume d.x,y,w,h in pixel coords
+        ctx.strokeRect(d.x, d.y, d.w, d.h);
+        ctx.fillText((d.score||'').toFixed ? (d.score||0).toFixed(2) : d.score, d.x, d.y - 5);
+      });
+    });
+  </script>
+</body>
+</html>
